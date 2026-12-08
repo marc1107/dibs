@@ -19,6 +19,7 @@ import { newId } from "../lib/ids";
 import { auditInsert, isAdmin, nowIso, sourceFor, type ServiceCtx } from "./context";
 import { bookingSnapshot, loadBooking, toBookingDto, toRequestDto, userNames, type BookingRow } from "./mappers";
 import { guard, GuardError, runBatch, type Statement } from "../lib/batch";
+import { inIds } from "../lib/sql";
 
 /** SQL fragment: another person's active booking `b` overlaps booking `n`. */
 const OTHER_ACTIVE_OVERLAP = sql.raw(
@@ -146,7 +147,7 @@ export async function reevaluateRequestsTargeting(ctx: ServiceCtx, targetIds: st
   const waiting = await ctx.db
     .selectDistinct({ bookingId: request.bookingId })
     .from(request)
-    .where(and(inArray(request.targetBookingId, targetIds), eq(request.status, "open")));
+    .where(and(inIds(request.targetBookingId, targetIds), eq(request.status, "open")));
   for (const { bookingId } of waiting) {
     const res = await tryActivate(ctx, bookingId);
     if (res.activated && res.booking) {
@@ -167,7 +168,7 @@ async function notifyNewRequests(ctx: ServiceCtx, requesters: BookingRow[], crea
   const targets = await ctx.db
     .select()
     .from(booking)
-    .where(inArray(booking.id, [...new Set(created.map((r) => r.targetBookingId))]));
+    .where(inIds(booking.id, [...new Set(created.map((r) => r.targetBookingId))]));
   for (const r of created) {
     const t = targets.find((x) => x.id === r.targetBookingId);
     const requester = requesters.find((x) => x.id === r.bookingId);
@@ -275,12 +276,12 @@ export async function createBooking(ctx: ServiceCtx, input: CreateBookingInput):
   const created = await ctx.db
     .select()
     .from(booking)
-    .where(inArray(booking.id, rows.map((r) => r.id)))
+    .where(inIds(booking.id, rows.map((r) => r.id)))
     .orderBy(booking.startsAt);
   const requests = await ctx.db
     .select()
     .from(request)
-    .where(inArray(request.bookingId, created.map((b) => b.id)));
+    .where(inIds(request.bookingId, created.map((b) => b.id)));
 
   await notifyCreated(ctx, created, requests);
 
@@ -439,7 +440,7 @@ async function updateFollowing(ctx: ServiceCtx, b: BookingRow, input: UpdateBook
     ctx.db
       .update(request)
       .set({ status: "withdrawn", decidedAt: now })
-      .where(and(inArray(request.bookingId, ids), eq(request.status, "open"))),
+      .where(and(inIds(request.bookingId, ids), eq(request.status, "open"))),
     ...planned.map((p) =>
       auditInsert(ctx, {
         action: "booking.updated",
@@ -483,12 +484,12 @@ function notifyOwnerIfForeign(ctx: ServiceCtx, b: BookingRow, what: string, body
 }
 
 async function result(ctx: ServiceCtx, outcome: Extract<MutationResult, { ok: true }>["outcome"], ids: string[], message?: string): Promise<MutationResult> {
-  const rows = ids.length ? await ctx.db.select().from(booking).where(inArray(booking.id, ids)).orderBy(booking.startsAt) : [];
+  const rows = ids.length ? await ctx.db.select().from(booking).where(inIds(booking.id, ids)).orderBy(booking.startsAt) : [];
   const reqs = ids.length
     ? await ctx.db
         .select()
         .from(request)
-        .where(or(inArray(request.bookingId, ids), inArray(request.targetBookingId, ids)))
+        .where(or(inIds(request.bookingId, ids), inIds(request.targetBookingId, ids)))
     : [];
   return { ok: true, outcome, bookings: rows.map(toBookingDto), requests: reqs.map(toRequestDto), ...(message ? { message } : {}) };
 }
@@ -604,7 +605,7 @@ export async function bookingsInRange(ctx: ServiceCtx, from: string, to: string)
         .where(
           and(
             inArray(request.status, ["open", "partial", "granted"]),
-            or(inArray(request.bookingId, ids), inArray(request.targetBookingId, ids)),
+            or(inIds(request.bookingId, ids), inIds(request.targetBookingId, ids)),
           ),
         )
     : [];
@@ -614,7 +615,7 @@ export async function bookingsInRange(ctx: ServiceCtx, from: string, to: string)
 export async function requestDetails(ctx: ServiceCtx, reqs: (typeof request.$inferSelect)[]): Promise<RequestDetailDto[]> {
   if (reqs.length === 0) return [];
   const ids = [...new Set(reqs.flatMap((r) => [r.bookingId, r.targetBookingId]))];
-  const rows = await ctx.db.select().from(booking).where(inArray(booking.id, ids));
+  const rows = await ctx.db.select().from(booking).where(inIds(booking.id, ids));
   const byId = new Map(rows.map((r) => [r.id, toBookingDto(r)]));
   return reqs
     .filter((r) => byId.has(r.bookingId) && byId.has(r.targetBookingId))

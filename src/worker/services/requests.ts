@@ -11,6 +11,7 @@ import { coversWholeDays, endNowChanges, reevaluateRequestsTargeting, requestDet
 import { auditInsert, isAdmin, nowIso, sourceFor, type ServiceCtx } from "./context";
 import { bookingSnapshot, loadBooking, toBookingDto, userNames, type BookingRow, type RequestRow } from "./mappers";
 import { guard, GuardError, runBatch, type Statement } from "../lib/batch";
+import { inIds } from "../lib/sql";
 
 async function loadRequest(ctx: ServiceCtx, id: string) {
   const r = await ctx.db.query.request.findFirst({ where: eq(request.id, id) });
@@ -231,7 +232,7 @@ export async function withdraw(ctx: ServiceCtx, requestId: string) {
 
   const names = await userNames(ctx.db);
   const targetIds = [...new Set([r.targetBookingId, ...openOthers.map((o) => o.targetBookingId)])];
-  const targets = await ctx.db.select().from(booking).where(inArray(booking.id, targetIds));
+  const targets = await ctx.db.select().from(booking).where(inIds(booking.id, targetIds));
   ctx.notifier.add(
     targets.map((t) => t.ownerId),
     "booking_changed",

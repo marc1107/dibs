@@ -1,6 +1,7 @@
 import { NOTIFICATION_DEFAULTS, type NotificationType } from "@shared/constants";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { inIds } from "../lib/sql";
 import { notificationPref, pushSubscription, user } from "../db/schema";
 import { pushConfigured, sendPush, type PushPayload } from "./push";
 
@@ -42,7 +43,7 @@ export class Notifier {
     for (const n of batch) {
       const recipients = await enabledRecipients(db, n.userIds, n.type);
       if (recipients.length === 0) continue;
-      const subs = await db.select().from(pushSubscription).where(inArray(pushSubscription.userId, recipients));
+      const subs = await db.select().from(pushSubscription).where(inIds(pushSubscription.userId, recipients));
       await Promise.allSettled(subs.map((s) => sendPush(db, env, s, n.payload)));
     }
   }
@@ -53,14 +54,14 @@ export async function enabledRecipients(db: Db, userIds: string[], type: Notific
   const active = await db
     .select({ id: user.id })
     .from(user)
-    .where(and(inArray(user.id, userIds), eq(user.status, "active")));
+    .where(and(inIds(user.id, userIds), eq(user.status, "active")));
   const ids = active.map((u) => u.id);
   const def = NOTIFICATION_DEFAULTS[type];
   if (def.locked || ids.length === 0) return ids;
   const prefs = await db
     .select()
     .from(notificationPref)
-    .where(and(inArray(notificationPref.userId, ids), eq(notificationPref.type, type)));
+    .where(and(inIds(notificationPref.userId, ids), eq(notificationPref.type, type)));
   const byUser = new Map(prefs.map((p) => [p.userId, p.enabled]));
   return ids.filter((id) => byUser.get(id) ?? def.enabled);
 }
