@@ -1,5 +1,5 @@
 import { useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type TouchEvent } from "react";
 import { WHEEL_SETTLE_MS } from "../lib/motion";
 import { indexFromScroll, joinTime, padTime, wheelColumns } from "../lib/time-wheel";
 import { cx } from "./ui";
@@ -148,8 +148,9 @@ function WheelColumn({
     fingerDown.current = true;
     onUserInput();
   };
-  const onTouchEnd = () => {
-    fingerDown.current = false;
+  const onTouchEnd = (e: TouchEvent) => {
+    fingerDown.current = e.touches.length > 0;
+    if (fingerDown.current) return;
     window.clearTimeout(settleTimer.current);
     settleTimer.current = window.setTimeout(settle, WHEEL_SETTLE_MS);
   };
