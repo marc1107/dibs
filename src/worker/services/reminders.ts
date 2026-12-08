@@ -1,5 +1,6 @@
 import { addDays, formatRange, localToUtc, utcToLocal } from "@shared/time";
-import { and, eq, gt, inArray, isNull, lte } from "drizzle-orm";
+import { and, eq, gt, isNull, lte } from "drizzle-orm";
+import { inIds } from "../lib/sql";
 import type { Db } from "../db/client";
 import { booking } from "../db/schema";
 import { enabledRecipients, type Notifier } from "./notifier";
@@ -44,6 +45,6 @@ export async function sendDueReminders(db: Db, notifier: Notifier, now: Date): P
   await db
     .update(booking)
     .set({ reminderSentAt: nowIso })
-    .where(inArray(booking.id, due.map((b) => b.id)));
+    .where(inIds(booking.id, due.map((b) => b.id)));
   return due.length;
 }

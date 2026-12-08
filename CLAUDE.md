@@ -18,6 +18,7 @@ pnpm exec wrangler types src/worker/worker-configuration.d.ts   # after changing
 - UI text is German, code, comments, docs, commits and PRs are English.
 - Domain logic that both sides need lives in `src/shared` as pure functions with unit tests. Validation only through the Zod schemas in `src/shared/schemas.ts`.
 - Worker: routes stay thin (validate, call a service, return JSON). Services take a `ServiceCtx` with an injectable `now`; permission checks happen in the services, never only in the UI.
+- Filter by a list of ids with `inIds` (`src/worker/lib/sql.ts`), never `inArray`: D1 allows only 100 bound parameters per query (DECISIONS #54).
 - Multi-statement writes go through `runBatch` (`src/worker/lib/batch.ts`): one D1 batch is one transaction. Drizzle's own `db.batch` cannot carry raw `sql` on D1.
 - Every booking mutation carries a client UUID and runs through `once()` (idempotency). Every change writes an audit entry.
 - Times: store UTC ISO strings, compute in Berlin wall-clock time via `src/shared/time.ts`. Never use `new Date().getHours()` style local time on the server.
