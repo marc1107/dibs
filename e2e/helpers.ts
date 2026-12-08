@@ -55,6 +55,7 @@ export async function setWheelTime(sheet: Locator, label: string, time: string) 
  */
 export async function scrollWheelTo(wheel: Locator, row: number) {
   await wheel.evaluate(async (el, target) => {
+    el.dispatchEvent(new Event("wheel", { bubbles: true }));
     const rowHeight = el.scrollHeight / (el.childElementCount + 4);
     let current = Math.round(el.scrollTop / rowHeight);
     while (current !== target) {

@@ -46,8 +46,8 @@ test("books a whole day with two taps", async ({ page, browser }) => {
   await expect(page.getByRole("button", { name: `${day.label}, Marc` })).toBeVisible();
 });
 
-test("picks a time with the scroll wheels after tapping \"Uhrzeit …\"", async ({ page, browser }) => {
-  await household(browser, page);
+test("picks a time with the scroll wheels after tapping \"Uhrzeit …\"", async ({ page }) => {
+  await devLogin(page, "marc@example.com", "Marc");
   const day = nextMonthDay(14);
   await gotoNextMonth(page);
   await page.getByRole("button", { name: new RegExp(`^${day.label}`) }).click();
