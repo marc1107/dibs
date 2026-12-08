@@ -15,8 +15,9 @@ const FADE = "linear-gradient(to bottom, transparent, black 32%, black 68%, tran
 export function TimeWheel({ label, value, slots, onChange }: { label: string; value: string; slots: readonly string[]; onChange: (v: string) => void }) {
   const labelId = useId();
   const cols = wheelColumns(slots, value);
-  const minute = cols.minutes[cols.minuteIndex]!;
   const hour = cols.hours[cols.hourIndex]!;
+  // The minute the user picked, kept while the value is clamped (23:30 → 24:00 → back to 23:30, as on iOS).
+  const chosenMinute = useRef(cols.minutes[cols.minuteIndex]!);
   // Each column reports the row it landed on and gets back the row that is actually valid (24:15 → 24:00).
   const pick = (h: number, m: number) => {
     const next = joinTime(h, m, slots);
@@ -35,7 +36,7 @@ export function TimeWheel({ label, value, slots, onChange }: { label: string; va
           items={cols.hours}
           index={cols.hourIndex}
           valueText={value}
-          onSelect={(i) => pick(cols.hours[i]!, minute).hourIndex}
+          onSelect={(i) => pick(cols.hours[i]!, chosenMinute.current).hourIndex}
         />
         <WheelColumn
           label={`${label} Minute`}
@@ -43,7 +44,10 @@ export function TimeWheel({ label, value, slots, onChange }: { label: string; va
           index={cols.minuteIndex}
           disabled={cols.disabledMinutes}
           valueText={value}
-          onSelect={(i) => pick(hour, cols.minutes[i]!).minuteIndex}
+          onSelect={(i) => {
+            chosenMinute.current = cols.minutes[i]!;
+            return pick(hour, chosenMinute.current).minuteIndex;
+          }}
         />
       </div>
     </div>
@@ -80,6 +84,8 @@ function WheelColumn({
   const userScrolling = useRef(false);
   /** Set by wheel, touch or pointer input; its scroll event may still be pending when the column settles. */
   const touched = useRef(false);
+  /** A finger rests on the column: settling waits until it lifts. */
+  const fingerDown = useRef(false);
   const programmatic = useRef(false);
   const settleTimer = useRef<number | undefined>(undefined);
 
@@ -119,6 +125,7 @@ function WheelColumn({
   // Only a scroll the user made can pick a row: a smooth programmatic scroll may stop short (WebKit re-snaps
   // it when retargeted quickly), and that position must not be mistaken for a choice.
   const settle = () => {
+    if (fingerDown.current) return;
     const el = ref.current;
     const byUser = userScrolling.current || touched.current;
     programmatic.current = false;
@@ -134,6 +141,17 @@ function WheelColumn({
   const onUserInput = () => {
     programmatic.current = false;
     touched.current = true;
+  };
+
+  // Touch events, not pointer events: browsers send pointercancel as soon as a touch starts to scroll.
+  const onTouchStart = () => {
+    fingerDown.current = true;
+    onUserInput();
+  };
+  const onTouchEnd = () => {
+    fingerDown.current = false;
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(settle, WHEEL_SETTLE_MS);
   };
 
   const onScroll = () => {
@@ -181,7 +199,9 @@ function WheelColumn({
       aria-valuetext={valueText}
       onScroll={onScroll}
       onWheel={onUserInput}
-      onTouchStart={onUserInput}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
       onPointerDown={onUserInput}
       onKeyDown={onKeyDown}
       className="relative snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-lg outline-accent [scrollbar-width:none] focus-visible:outline-2 [&::-webkit-scrollbar]:hidden"

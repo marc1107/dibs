@@ -73,7 +73,8 @@ test("picks a time with the scroll wheels after tapping \"Uhrzeit …\"", async 
   await fromMinute.press("ArrowUp");
   await expect(fromMinute).toHaveAttribute("aria-valuetext", "18:30");
 
-  // The end can be midnight, but only exactly 24:00: a scrolled-to 24:30 snaps back to 24:00.
+  // The end can be midnight, but only exactly 24:00: a scrolled-to 24:30 snaps back to 24:00. The wheel
+  // keeps the minute that was picked, so going back to 23 gives 23:30 (as on iOS).
   await toHour.focus();
   await toHour.press("End");
   await expect(toHour).toHaveAttribute("aria-valuetext", "24:00");
@@ -82,12 +83,12 @@ test("picks a time with the scroll wheels after tapping \"Uhrzeit …\"", async 
   await expect.poll(() => toMinute.evaluate((el) => el.scrollTop)).toBe(0);
 
   await toHour.press("ArrowDown");
-  await expect(toHour).toHaveAttribute("aria-valuetext", "23:00");
-  await expect(sheet.getByRole("heading")).toContainText("18:30–23:00");
+  await expect(toHour).toHaveAttribute("aria-valuetext", "23:30");
+  await expect(sheet.getByRole("heading")).toContainText("18:30–23:30");
   await sheet.getByRole("button", { name: "Reservieren" }).click();
 
   await page.getByRole("button", { name: new RegExp(`^${day.label}`) }).click();
-  await expect(page.getByText(/Marc · .*18:30–23:00/)).toBeVisible();
+  await expect(page.getByText(/Marc · .*18:30–23:30/)).toBeVisible();
 });
 
 test("turns an overlap into a request that the first booker can grant", async ({ page, browser }) => {
