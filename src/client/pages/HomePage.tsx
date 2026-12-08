@@ -397,7 +397,7 @@ function SelectionActions({
         </span>
       )}
       <div className="grid grid-cols-[1fr_1.4fr] gap-2">
-        <Button onClick={() => onOptions({ startDate: selection.start, endDate })}>Uhrzeit …</Button>
+        <Button onClick={() => onOptions({ startDate: selection.start, endDate, allDay: false })}>Uhrzeit …</Button>
         <Button variant="primary" disabled={past} onClick={reserve}>
           {conflicts.length > 0 ? `${names.join(" & ")} fragen` : "Reservieren"}
         </Button>

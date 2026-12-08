@@ -18,6 +18,7 @@ import { findConflicts, type Conflict, type ViewBooking } from "../lib/calendar"
 import { enqueue } from "../lib/outbox";
 import { useMe } from "../lib/queries";
 import { usePeople, type People } from "../lib/people";
+import { TimeWheel } from "./TimeWheel";
 import { Button, Chip, Segmented, Sheet, WarningIcon, cx } from "./ui";
 
 export interface ReserveInitial {
@@ -177,8 +178,8 @@ function ReserveForm({
 
       {!allDay && (
         <div className="grid grid-cols-2 gap-2.5">
-          <TimeField label={startDate === spec.endDate ? "Von" : `Von (${formatDay(startDate, false)})`} value={startTime} options={START_SLOTS} onChange={setStartTime} />
-          <TimeField label={startDate === spec.endDate ? "Bis" : `Bis (${formatDay(spec.endDate, false)})`} value={endTime} options={END_SLOTS} onChange={setEndTime} />
+          <TimeWheel label={startDate === spec.endDate ? "Von" : `Von (${formatDay(startDate, false)})`} value={startTime} slots={START_SLOTS} onChange={setStartTime} />
+          <TimeWheel label={startDate === spec.endDate ? "Bis" : `Bis (${formatDay(spec.endDate, false)})`} value={endTime} slots={END_SLOTS} onChange={setEndTime} />
         </div>
       )}
 
@@ -336,25 +337,6 @@ function DateField({ label, value, onChange, min }: { label: string; value: stri
         onChange={(e) => e.target.value && onChange(e.target.value)}
         className="h-12 rounded-xl border border-border bg-card px-3 text-[16px] text-ink"
       />
-    </label>
-  );
-}
-
-function TimeField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
-  return (
-    <label className="flex flex-col gap-1.5 text-[13px] text-muted">
-      {label}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-12 appearance-none rounded-xl border border-border bg-card px-3 text-[17px] text-ink"
-      >
-        {options.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
     </label>
   );
 }
