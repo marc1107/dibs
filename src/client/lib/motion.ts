@@ -16,3 +16,6 @@ export const slide = {
   center: { x: 0, opacity: 1 },
   exit: (dir: number) => ({ x: dir === 0 ? 0 : dir > 0 ? "-28%" : "100%", opacity: dir === 0 ? 0 : 1 }),
 };
+
+/** A scroll wheel counts as settled after this long without scroll events; then it snaps back to an allowed value. */
+export const WHEEL_SETTLE_MS = 140;
