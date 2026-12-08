@@ -78,6 +78,8 @@ function WheelColumn({
   /** The last row the parent accepted as valid; scrolling settles there. */
   const accepted = useRef(index);
   const userScrolling = useRef(false);
+  /** Set by wheel, touch or pointer input; its scroll event may still be pending when the column settles. */
+  const touched = useRef(false);
   const programmatic = useRef(false);
   const settleTimer = useRef<number | undefined>(undefined);
 
@@ -87,6 +89,7 @@ function WheelColumn({
       shown.current = i;
       if (!el || Math.abs(el.scrollTop - i * ROW) < 1) return;
       programmatic.current = true;
+      touched.current = false;
       el.scrollTo({ top: i * ROW, behavior: reduceMotion ? "instant" : "smooth" });
     },
     [reduceMotion],
@@ -117,9 +120,10 @@ function WheelColumn({
   // it when retargeted quickly), and that position must not be mistaken for a choice.
   const settle = () => {
     const el = ref.current;
-    const byUser = userScrolling.current;
+    const byUser = userScrolling.current || touched.current;
     programmatic.current = false;
     userScrolling.current = false;
+    touched.current = false;
     if (!el) return;
     const landed = indexFromScroll(el.scrollTop, ROW, items.length);
     if (byUser && landed !== shown.current) accepted.current = select.current(landed);
@@ -129,13 +133,18 @@ function WheelColumn({
   // A finger, wheel or trackpad takes over from a programmatic scroll that is still running.
   const onUserInput = () => {
     programmatic.current = false;
+    touched.current = true;
   };
 
   const onScroll = () => {
     const el = ref.current;
     window.clearTimeout(settleTimer.current);
     settleTimer.current = window.setTimeout(settle, WHEEL_SETTLE_MS);
-    if (!el || programmatic.current) return;
+    if (!el) return;
+    if (programmatic.current) {
+      if (Math.abs(el.scrollTop - shown.current * ROW) < 1) programmatic.current = false;
+      return;
+    }
     userScrolling.current = true;
     const i = indexFromScroll(el.scrollTop, ROW, items.length);
     if (i !== shown.current) {
